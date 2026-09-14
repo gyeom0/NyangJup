@@ -107,6 +107,10 @@ public class GameManager : MonoBehaviour
 
   public void AddCat(CatData catData)
   {
+    // TODO(서버): 고유 ID는 서버에서 발급·검증. 지금은 화면 확인용 임시 값.
+    if (catData.id == 0)
+      catData.id = UnityEngine.Random.Range(10000, 100000);
+
     CaughtCats.Add(catData);
     TotalCats++;
     SaveData();

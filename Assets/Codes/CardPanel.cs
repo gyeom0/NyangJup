@@ -14,6 +14,10 @@ public class CardPanel : MonoBehaviour
   public TMP_InputField MemoInputField;
   public GameObject Overlay;
 
+  [Header("회전 카드")]
+  public DragRotate3D CardRotator;        // 카드 루트(회전 대상)
+  public TextMeshProUGUI IdText;          // 카드 뒷면 — 글자만
+
   public void Show(CatData cat, int index)
   {
     Overlay.SetActive(true);
@@ -30,6 +34,9 @@ public class CardPanel : MonoBehaviour
 
     var tex = ImageLoader.LoadFromPath(cat.photoPath);
     if (tex != null) CatImage.texture = tex;
+
+    if (IdText != null) IdText.text = "#" + cat.id;
+    if (CardRotator != null) CardRotator.ResetRotation();
 
     gameObject.SetActive(true);
   }
