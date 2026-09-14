@@ -15,7 +15,7 @@ public class ConfirmDialog : MonoBehaviour
   public Button ConfirmButton;
   public Button CancelButton;
 
-  Action onConfirm;
+  Action onConfirm; //Action : 함수 타입
   Action onCancel;
 
   void Awake()
@@ -29,7 +29,7 @@ public class ConfirmDialog : MonoBehaviour
   public void Show(string message, Action onConfirm = null, Action onCancel = null)
   {
     this.onConfirm = onConfirm;
-    this.onCancel  = onCancel;
+    this.onCancel = onCancel;
 
     MessageText.text = message;
     Panel.SetActive(true);
@@ -40,8 +40,8 @@ public class ConfirmDialog : MonoBehaviour
   public void OnClickConfirm()
   {
     Panel.SetActive(false);
-    onConfirm?.Invoke();
-  }
+    onConfirm?.Invoke(); // ?. : null 조건 연산자 onConfirm이 null이면 무시 (에러 방지)
+  }                      // .Invoke() : 
 
   public void OnClickCancel()
   {
