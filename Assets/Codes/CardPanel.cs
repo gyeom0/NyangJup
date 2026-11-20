@@ -26,11 +26,7 @@ public class CardPanel : MonoBehaviour
     DateText.text = cat.date;
     LocationText.text = cat.location;
     MemoInputField.text = cat.memo;
-    MemoInputField.onValueChanged.AddListener((value) =>
-    {
-      cat.memo = value;
-      GameManager.Instance.SaveCats();
-    });
+    MemoInputField.interactable = false; // 메모 입력 불가
 
     var tex = ImageLoader.LoadFromPath(cat.photoPath);
     if (tex != null) CatImage.texture = tex;
