@@ -13,6 +13,7 @@ public class CatProfileScene : MonoBehaviour
   public TextMeshProUGUI DateText;
   public TextMeshProUGUI LocationText;
   public TextMeshProUGUI WarningText;
+  bool locationReady = false;
   bool isShowingWarning = false;
 
   IEnumerator Start()
@@ -48,7 +49,7 @@ public class CatProfileScene : MonoBehaviour
     CatData newCata = new CatData();
     newCata.name = NameInputField.text;
     newCata.date = DateText.text;
-    newCata.location = LocationText.text;
+    newCata.location = locationReady ? LocationText.text : "위치 정보 없음";
 
     string fileName = "cat_" + System.DateTime.Now.Ticks + ".png";
     string filePath = System.IO.Path.Combine(Application.persistentDataPath, fileName);
@@ -100,6 +101,7 @@ public class CatProfileScene : MonoBehaviour
     {
       var json = JsonUtility.FromJson<NominatimResponse>(request.downloadHandler.text);
       LocationText.text = json.display_name;
+      locationReady = true;
     }
     else
     {
