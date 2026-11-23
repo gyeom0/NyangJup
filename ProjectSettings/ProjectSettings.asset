@@ -9,7 +9,7 @@ PlayerSettings:
   AndroidFilterTouchesWhenObscured: 0
   AndroidEnableSustainedPerformanceMode: 0
   defaultScreenOrientation: 4
-  targetDevice: 2
+  targetDevice: 0
   useOnDemandResources: 0
   accelerometerFrequency: 60
   companyName: DefaultCompany
@@ -164,13 +164,13 @@ PlayerSettings:
   androidMaxAspectRatio: 2.1
   applicationIdentifier:
     Standalone: com.DefaultCompany.NyangJup
-    iPhone: com.DefaultCompany.NyangJup
+    iPhone: com.ggg.nyangjup
   buildNumber:
     Standalone: 0
     VisionOS: 0
     iPhone: 0
     tvOS: 0
-  overrideDefaultApplicationIdentifier: 0
+  overrideDefaultApplicationIdentifier: 1
   AndroidBundleVersionCode: 1
   AndroidMinSdkVersion: 22
   AndroidTargetSdkVersion: 0
@@ -507,9 +507,10 @@ PlayerSettings:
   enableInternalProfiler: 0
   logObjCUncaughtExceptions: 1
   enableCrashReportAPI: 0
-  cameraUsageDescription: 
-  locationUsageDescription: "\uB0E5\uC90D\uC5D0\uC11C \uC774 \uAE30\uAE30\uC758 \uC704\uCE58
-    \uC815\uBCF4\uC5D0 \uC5D1\uC138\uC2A4\uD558\uB3C4\uB85D \uD5C8\uC6A9\uD558\uC2DC\uACA0\uC2B5\uB2C8\uAE4C?"
+  cameraUsageDescription: "\uACE0\uC591\uC774 \uC0AC\uC9C4\uC744 \uCC0D\uAE30 \uC704\uD574
+    \uCE74\uBA54\uB77C\uB97C \uC0AC\uC6A9\uD569\uB2C8\uB2E4."
+  locationUsageDescription: "\uACE0\uC591\uC774\uB97C \uB9CC\uB09C \uC7A5\uC18C\uB97C
+    \uAE30\uB85D\uD558\uAE30 \uC704\uD574 \uC704\uCE58 \uC815\uBCF4\uB97C \uC0AC\uC6A9\uD569\uB2C8\uB2E4."
   microphoneUsageDescription: 
   bluetoothUsageDescription: 
   macOSTargetOSVersion: 10.13.0
