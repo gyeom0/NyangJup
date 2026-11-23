@@ -91,7 +91,6 @@ public class CatProfileScene : MonoBehaviour
 
     float lat = Input.location.lastData.latitude;
     float lon = Input.location.lastData.longitude;
-    Debug.Log($"위도: {lat}, 경도: {lon}, 상태: {Input.location.status}");
     yield return StartCoroutine(GetAddress(lat, lon));
 
     Input.location.Stop();
@@ -103,7 +102,6 @@ public class CatProfileScene : MonoBehaviour
     UnityWebRequest request = UnityWebRequest.Get(url);
     request.SetRequestHeader("User-Agent", "NyangJup/1.0 ");
     yield return request.SendWebRequest();
-    Debug.Log($"주소 서버 답장: {request.downloadHandler.text}");
 
     if (request.result == UnityWebRequest.Result.Success)
     {
@@ -125,12 +123,23 @@ public class CatProfileScene : MonoBehaviour
       LocationText.text = MSG_ADDRESS_FAILED;
     }
   }
+  // 한국 주소는 끝 글자로 구·동을 구분할 수 있음
+  // (서버는 동네마다 이름표를 다르게 붙여서, 이름표만 보고는 구인지 동인지 알 수 없음)
+  static readonly string[] GU_ENDINGS = { "구", "군" };
+  static readonly string[] DONG_ENDINGS = { "동", "가", "읍", "면", "리" };
+
   string MakeShortAddress(NominatimAddress address)
   {
-    string gu = string.IsNullOrEmpty(address.borough) ? address.city_district : address.borough;
-    string dong = string.IsNullOrEmpty(address.suburb) ? address.quarter : address.suburb;
+    // 각 칸에 들어올 수 있는 후보들. 앞에 있는 칸부터 먼저 봄
+    string[] siCandidates = { address.city, address.province, address.state };
+    string[] guCandidates = { address.borough, address.city_district, address.county, address.suburb };
+    string[] dongCandidates = { address.suburb, address.quarter, address.neighbourhood, address.town, address.village };
 
-    string result = address.city;
+    string si = FindFirstNotEmpty(siCandidates);
+    string gu = FindFirstEndingWith(guCandidates, GU_ENDINGS);
+    string dong = FindFirstEndingWith(dongCandidates, DONG_ENDINGS);
+
+    string result = si;
     if (!string.IsNullOrEmpty(gu))
     {
       result += " " + gu;
@@ -140,7 +149,35 @@ public class CatProfileScene : MonoBehaviour
       result += " " + dong;
     }
 
-    return result;
+    return result.Trim();   // 시가 비어 있으면 앞에 띄어쓰기가 남으니 양쪽 공백 제거
+  }
+
+  // 후보 중에서 비어 있지 않은 첫 번째 값
+  string FindFirstNotEmpty(string[] candidates)
+  {
+    foreach (string candidate in candidates)
+    {
+      if (!string.IsNullOrEmpty(candidate))
+        return candidate;
+    }
+    return "";
+  }
+
+  // 후보 중에서 주어진 끝 글자로 끝나는 첫 번째 값 (예: "구"로 끝나는 값 → 동구, 강남구)
+  string FindFirstEndingWith(string[] candidates, string[] endings)
+  {
+    foreach (string candidate in candidates)
+    {
+      if (string.IsNullOrEmpty(candidate))
+        continue;
+
+      foreach (string ending in endings)
+      {
+        if (candidate.EndsWith(ending))
+          return candidate;
+      }
+    }
+    return "";
   }
 }
 [System.Serializable]
@@ -152,9 +189,16 @@ public class NominatimResponse
 [System.Serializable]
 public class NominatimAddress
 {
-  public string suburb; //동
-  public string quarter; //동 (suburb 없는 지역용)
-  public string borough; //구
-  public string city_district; //구(borough 없는 지역용)
-  public string city; //시
+  // 서버가 동네마다 이름표를 다르게 붙여서, 아래는 "주로" 들어오는 값일 뿐 (실제 구분은 끝 글자로 함)
+  public string suburb;         // 동 (가끔 구가 들어옴. 예: 부산 동구)
+  public string quarter;        // 동
+  public string neighbourhood;  // 동 (가끔 "9통" 같은 통 이름)
+  public string town;           // 읍·면
+  public string village;        // 리
+  public string borough;        // 구
+  public string city_district;  // 구
+  public string county;         // 군
+  public string city;           // 시
+  public string province;       // 도 (군 지역은 city 없이 이것만 옴)
+  public string state;          // 특별자치도 등
 }
