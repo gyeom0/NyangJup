@@ -29,42 +29,92 @@ public class CameraScene : MonoBehaviour
   float direction = 1f;
   float speed = 500f;
   bool isMinigamePlaying = false;
+  const int CAMERA_REQUEST_WIDTH = 1920;
+  const int CAMERA_REQUEST_HEIGHT = 1080;
 
   void Start()
   {
-    webCamTexture = new WebCamTexture();
+    WebCamDevice selectedDevice = WebCamTexture.devices[0];
+    foreach (WebCamDevice cameraDevice in WebCamTexture.devices)
+    {
+      if (!cameraDevice.isFrontFacing)
+      {
+        selectedDevice = cameraDevice;
+        break;
+      }
+    }
+    MirrorHorizontally = selectedDevice.isFrontFacing;   // 셀카 카메라는 좌우 반전, 후면 카메라는 그대로
+
+    webCamTexture = new WebCamTexture(selectedDevice.name, CAMERA_REQUEST_WIDTH, CAMERA_REQUEST_HEIGHT);
     CameraView.texture = webCamTexture;
     webCamTexture.Play();
     StartCoroutine(FitCameraView());
   }
 
-  // 웹캠 텍스처 중 화면에 실제로 보이는 영역 (0~1). 촬영 시 이 범위만 잘라서 씀.
+  // 웹캠 텍스처 중 화면에 실제로 보이는 영역 (0~1, 영상 기준). 촬영 시 이 범위만 잘라서 씀.
   Rect visibleRect = new Rect(0f, 0f, 1f, 1f);
 
-  // 웹캠이 실제 해상도를 알려줄 때까지 기다렸다가, 프레임에 맞게 가운데를 잘라 보여줌
+  // 지금 미리보기에 적용된 회전 각도와 화면 크기. 폰을 돌려서 이 값이 바뀌면 다시 맞춤
+  int appliedRotationAngle = 0;
+  Vector2 appliedFrameSize;
+  bool isCameraLayoutReady = false;
+  const int MIN_VALID_CAMERA_WIDTH = 16;   // 웹캠이 영상을 보내기 전엔 16 이하의 가짜 크기를 알려줌
+
+  // 카메라 미리보기가 꽉 채워야 하는 영역 (CameraView의 부모 = Canvas)
+  RectTransform CameraFrame => (RectTransform)CameraView.rectTransform.parent;
+
+  // 웹캠이 실제 해상도를 알려줄 때까지 기다렸다가 미리보기를 맞춤
   IEnumerator FitCameraView()
   {
-    while (webCamTexture.width <= 16)
+    while (webCamTexture.width <= MIN_VALID_CAMERA_WIDTH)
       yield return null;
 
-    // 화면에 보이는 프레임 비율 vs 웹캠 비율 → 넘치는 쪽을 잘라 가운데만
-    Rect frame = CameraView.rectTransform.rect;
-    float frameAspect = frame.width / frame.height;
-    float texAspect = (float)webCamTexture.width / webCamTexture.height;
+    ApplyCameraLayout();
+    isCameraLayoutReady = true;
+  }
 
-    float vw = 1f, vh = 1f;
-    if (texAspect > frameAspect) vw = frameAspect / texAspect;   // 좌우 잘림
-    else                         vh = texAspect / frameAspect;   // 상하 잘림
-    visibleRect = new Rect((1f - vw) * 0.5f, (1f - vh) * 0.5f, vw, vh);
+  // 카메라 영상을 화면에 맞게 돌리고, 넘치는 쪽을 잘라 가운데만 보여줌
+  void ApplyCameraLayout()
+  {
+    int rotationAngle = webCamTexture.videoRotationAngle;
+    bool isSideways = rotationAngle % 180 != 0;   // 90도나 270도면 영상이 옆으로 누워 있음
+    Vector2 frameSize = CameraFrame.rect.size;
 
-    // 표시용 uvRect = 보이는 영역 + 좌우 거울 / 상하 뒤집힘
-    bool flipV = webCamTexture.videoVerticallyMirrored;
-    float ux = MirrorHorizontally ? visibleRect.xMax : visibleRect.xMin;
-    float uw = MirrorHorizontally ? -visibleRect.width : visibleRect.width;
-    float uy = flipV ? visibleRect.yMax : visibleRect.yMin;
-    float uh = flipV ? -visibleRect.height : visibleRect.height;
-    CameraView.uvRect = new Rect(ux, uy, uw, uh);
-    // TODO: 모바일 videoRotationAngle(90/270) 처리
+    // ① 돌린 다음 화면에 보이게 될 영상의 가로·세로 (누워 있으면 서로 바뀜)
+    float shownWidth = isSideways ? webCamTexture.height : webCamTexture.width;
+    float shownHeight = isSideways ? webCamTexture.width : webCamTexture.height;
+    float shownAspect = shownWidth / shownHeight;
+    float frameAspect = frameSize.x / frameSize.y;
+
+    // ② 화면 기준으로 넘치는 쪽을 잘라 가운데만 남기기 (1 = 전부 보임)
+    float keepScreenX = 1f, keepScreenY = 1f;
+    if (shownAspect > frameAspect) keepScreenX = frameAspect / shownAspect;   // 좌우가 넘침
+    else keepScreenY = shownAspect / frameAspect;                             // 위아래가 넘침
+
+    // ③ 화면 기준 → 영상 기준으로 바꾸기 (누워 있으면 화면의 가로 = 영상의 세로)
+    float keepTextureX = isSideways ? keepScreenY : keepScreenX;
+    float keepTextureY = isSideways ? keepScreenX : keepScreenY;
+    visibleRect = new Rect((1f - keepTextureX) * 0.5f, (1f - keepTextureY) * 0.5f, keepTextureX, keepTextureY);
+
+    // ④ 미리보기 칸을 시계 방향으로 돌리고, 돌린 뒤에도 화면을 꽉 채우도록 가로·세로 크기를 바꿈
+    //    (CameraView가 부모를 꽉 채우는 stretch 배치라서 sizeDelta = 원하는 크기 - 부모 크기)
+    CameraView.rectTransform.localEulerAngles = new Vector3(0f, 0f, -rotationAngle);
+    CameraView.rectTransform.sizeDelta = isSideways
+      ? new Vector2(frameSize.y - frameSize.x, frameSize.x - frameSize.y)
+      : Vector2.zero;
+
+    // ⑤ 뒤집기. 상하 뒤집힘은 영상 기준이고, 좌우 거울은 화면 기준이라
+    //    영상이 누워 있으면 화면의 좌우 = 영상의 위아래를 뒤집어야 함
+    bool flipTextureX = MirrorHorizontally && !isSideways;
+    bool flipTextureY = webCamTexture.videoVerticallyMirrored != (MirrorHorizontally && isSideways);   // 둘 중 하나만 참일 때 뒤집기
+    float uvX = flipTextureX ? visibleRect.xMax : visibleRect.xMin;
+    float uvWidth = flipTextureX ? -visibleRect.width : visibleRect.width;
+    float uvY = flipTextureY ? visibleRect.yMax : visibleRect.yMin;
+    float uvHeight = flipTextureY ? -visibleRect.height : visibleRect.height;
+    CameraView.uvRect = new Rect(uvX, uvY, uvWidth, uvHeight);
+
+    appliedRotationAngle = rotationAngle;
+    appliedFrameSize = frameSize;
   }
 
   // CatImage(NukkiImage) 가 실제로 차지하는 크기 — 누끼를 이 비율에 맞춤
@@ -89,6 +139,11 @@ public class CameraScene : MonoBehaviour
 
   void Update()
   {
+    // 폰을 가로·세로로 돌리면 카메라 회전 각도나 화면 크기가 바뀜 → 미리보기 다시 맞추기
+    if (isCameraLayoutReady &&
+        (webCamTexture.videoRotationAngle != appliedRotationAngle || CameraFrame.rect.size != appliedFrameSize))
+      ApplyCameraLayout();
+
     if (!isMinigamePlaying)
       return;
 
@@ -110,24 +165,57 @@ public class CameraScene : MonoBehaviour
   }
 
   // 텍스처를 좌우/상하로 뒤집은 새 텍스처 반환
-  Texture2D FlipTexture(Texture2D src, bool flipX, bool flipY)
+  Texture2D FlipTexture(Texture2D source, bool flipX, bool flipY)
   {
-    int w = src.width, h = src.height;
-    Color[] s = src.GetPixels();
-    Color[] d = new Color[s.Length];
-    for (int y = 0; y < h; y++)
+    int width = source.width, height = source.height;
+    Color[] sourcePixels = source.GetPixels();
+    Color[] resultPixels = new Color[sourcePixels.Length];
+    for (int y = 0; y < height; y++)
     {
-      int sy = flipY ? (h - 1 - y) : y;
-      for (int x = 0; x < w; x++)
+      int sourceY = flipY ? (height - 1 - y) : y;
+      for (int x = 0; x < width; x++)
       {
-        int sx = flipX ? (w - 1 - x) : x;
-        d[y * w + x] = s[sy * w + sx];
+        int sourceX = flipX ? (width - 1 - x) : x;
+        resultPixels[y * width + x] = sourcePixels[sourceY * width + sourceX];
       }
     }
-    var t = new Texture2D(w, h, TextureFormat.RGBA32, false);
-    t.SetPixels(d);
-    t.Apply();
-    return t;
+    Texture2D result = new Texture2D(width, height, TextureFormat.RGBA32, false);
+    result.SetPixels(resultPixels);
+    result.Apply();
+    return result;
+  }
+
+  // 텍스처를 시계 방향으로 돌린 새 텍스처 반환 (0, 90, 180, 270도)
+  // 픽셀 좌표는 왼쪽 아래가 (0, 0)이고 위로 갈수록 y가 커짐
+  Texture2D RotateTextureClockwise(Texture2D source, int angle)
+  {
+    int normalizedAngle = ((angle % 360) + 360) % 360;
+    int sourceWidth = source.width, sourceHeight = source.height;
+    bool isSideways = normalizedAngle % 180 != 0;
+    int resultWidth = isSideways ? sourceHeight : sourceWidth;
+    int resultHeight = isSideways ? sourceWidth : sourceHeight;
+
+    Color[] sourcePixels = source.GetPixels();
+    Color[] resultPixels = new Color[sourcePixels.Length];
+    for (int y = 0; y < sourceHeight; y++)
+    {
+      for (int x = 0; x < sourceWidth; x++)
+      {
+        int resultX, resultY;
+        switch (normalizedAngle)
+        {
+          case 90:  resultX = y;                    resultY = sourceWidth - 1 - x;  break;   // 왼쪽 위 → 오른쪽 위
+          case 180: resultX = sourceWidth - 1 - x;  resultY = sourceHeight - 1 - y; break;   // 위아래·좌우 모두 반대
+          case 270: resultX = sourceHeight - 1 - y; resultY = x;                    break;   // 왼쪽 위 → 왼쪽 아래
+          default:  resultX = x;                    resultY = y;                    break;   // 그대로
+        }
+        resultPixels[resultY * resultWidth + resultX] = sourcePixels[y * sourceWidth + x];
+      }
+    }
+    Texture2D result = new Texture2D(resultWidth, resultHeight, TextureFormat.RGBA32, false);
+    result.SetPixels(resultPixels);
+    result.Apply();
+    return result;
   }
 
   public void OnClickFocusButton()
@@ -143,9 +231,16 @@ public class CameraScene : MonoBehaviour
     // 화면에 보이던 영역만 잘라냄 (프레임 밖은 버림)
     capturedTexture = Crop(capturedTexture, visibleRect);
 
-    // 미리보기와 같은 방향으로 맞추기 (좌우 거울 / 상하 뒤집힘)
-    if (MirrorHorizontally || webCamTexture.videoVerticallyMirrored)
-      capturedTexture = FlipTexture(capturedTexture, MirrorHorizontally, webCamTexture.videoVerticallyMirrored);
+    // 미리보기와 같은 방향으로 맞추기 — 미리보기와 같은 순서로 처리해야 결과가 똑같음
+    // ① 영상 자체가 위아래로 뒤집혀 들어오면 바로잡기 (영상 기준)
+    if (webCamTexture.videoVerticallyMirrored)
+      capturedTexture = FlipTexture(capturedTexture, false, true);
+    // ② 누워 있는 영상을 화면처럼 똑바로 세우기
+    if (appliedRotationAngle != 0)
+      capturedTexture = RotateTextureClockwise(capturedTexture, appliedRotationAngle);
+    // ③ 셀카면 거울처럼 좌우 반전 (화면 기준)
+    if (MirrorHorizontally)
+      capturedTexture = FlipTexture(capturedTexture, true, false);
 
     if (!CatDetector.DetectCat(capturedTexture))
     {
