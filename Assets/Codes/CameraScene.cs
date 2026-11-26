@@ -32,23 +32,70 @@ public class CameraScene : MonoBehaviour
   const int CAMERA_REQUEST_WIDTH = 1920;
   const int CAMERA_REQUEST_HEIGHT = 1080;
 
+  public GameObject SwitchCameraButton;   // 셀카 ↔ 후면 전환 버튼 (카메라가 한 종류뿐이면 숨김)
+  bool isUsingFrontCamera = false;        // 지금 셀카 카메라를 쓰는 중인지
+  Coroutine fitCameraViewCoroutine;       // 미리보기 맞추기 작업 (카메라를 바꾸면 이전 작업은 멈춤)
+
   void Start()
   {
+    // 셀카·후면 카메라가 둘 다 있을 때만 전환 버튼 보이기 (Mac 웹캠처럼 하나뿐이면 숨김)
+    bool hasBothCameras = HasCamera(true) && HasCamera(false);
+    if (SwitchCameraButton != null)
+      SwitchCameraButton.SetActive(hasBothCameras);
+
+    StartCamera(false);   // 처음엔 후면 카메라로 시작
+  }
+
+  // 원하는 쪽(셀카/후면) 카메라를 찾아서 켬. 그쪽 카메라가 없으면 목록의 첫 번째 카메라를 씀
+  void StartCamera(bool useFrontCamera)
+  {
+    if (WebCamTexture.devices.Length == 0)
+      return;   // 카메라가 하나도 없는 기기
+
     WebCamDevice selectedDevice = WebCamTexture.devices[0];
     foreach (WebCamDevice cameraDevice in WebCamTexture.devices)
     {
-      if (!cameraDevice.isFrontFacing)
+      if (cameraDevice.isFrontFacing == useFrontCamera)
       {
         selectedDevice = cameraDevice;
         break;
       }
     }
+    isUsingFrontCamera = selectedDevice.isFrontFacing;
     MirrorHorizontally = selectedDevice.isFrontFacing;   // 셀카 카메라는 좌우 반전, 후면 카메라는 그대로
 
     webCamTexture = new WebCamTexture(selectedDevice.name, CAMERA_REQUEST_WIDTH, CAMERA_REQUEST_HEIGHT);
     CameraView.texture = webCamTexture;
     webCamTexture.Play();
-    StartCoroutine(FitCameraView());
+
+    // 카메라마다 회전 각도·크기가 다르니 미리보기를 처음부터 다시 맞춤
+    isCameraLayoutReady = false;
+    if (fitCameraViewCoroutine != null)
+      StopCoroutine(fitCameraViewCoroutine);
+    fitCameraViewCoroutine = StartCoroutine(FitCameraView());
+  }
+
+  // 셀카(true) 또는 후면(false) 카메라가 있는지
+  bool HasCamera(bool frontFacing)
+  {
+    foreach (WebCamDevice cameraDevice in WebCamTexture.devices)
+    {
+      if (cameraDevice.isFrontFacing == frontFacing)
+        return true;
+    }
+    return false;
+  }
+
+  // 셀카 ↔ 후면 전환 버튼
+  public void OnClickSwitchCameraButton()
+  {
+    // 촬영해서 미리보기가 멈춰 있을 때(미니게임, 결과 화면)는 전환하지 않음
+    if (webCamTexture == null || !webCamTexture.isPlaying)
+      return;
+
+    webCamTexture.Stop();
+    Destroy(webCamTexture);   // 쓰던 카메라는 끄고 메모리에서도 정리
+    StartCamera(!isUsingFrontCamera);
   }
 
   // 웹캠 텍스처 중 화면에 실제로 보이는 영역 (0~1, 영상 기준). 촬영 시 이 범위만 잘라서 씀.
