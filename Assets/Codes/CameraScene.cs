@@ -36,6 +36,15 @@ public class CameraScene : MonoBehaviour
   bool isUsingFrontCamera = false;        // 지금 셀카 카메라를 쓰는 중인지
   Coroutine fitCameraViewCoroutine;       // 미리보기 맞추기 작업 (카메라를 바꾸면 이전 작업은 멈춤)
 
+  // 두 손가락 확대 (후면 카메라만). 화면에 보이는 영역을 좁혀서 크게 보여주는 디지털 줌
+  const float MIN_ZOOM = 1f;                     // 확대 안 함
+  const float MAX_ZOOM = 3f;                     // 이보다 키우면 화질이 너무 떨어짐
+  const float MIN_PINCH_DISTANCE = 10f;          // 두 손가락이 이보다 가까우면 계산 안 함 (0으로 나누기 방지)
+  const float EDITOR_SCROLL_ZOOM_SPEED = 0.1f;   // 에디터 테스트용: 마우스 휠 한 칸당 확대 정도
+  float currentZoom = MIN_ZOOM;                  // 지금 확대 배율
+  float pinchStartDistance = 0f;                 // 두 손가락을 처음 댔을 때 손가락 사이 거리
+  float pinchStartZoom = MIN_ZOOM;               // 두 손가락을 처음 댔을 때 확대 배율
+
   void Start()
   {
     // 셀카·후면 카메라가 둘 다 있을 때만 전환 버튼 보이기 (Mac 웹캠처럼 하나뿐이면 숨김)
@@ -67,6 +76,9 @@ public class CameraScene : MonoBehaviour
     webCamTexture = new WebCamTexture(selectedDevice.name, CAMERA_REQUEST_WIDTH, CAMERA_REQUEST_HEIGHT);
     CameraView.texture = webCamTexture;
     webCamTexture.Play();
+
+    // 카메라를 바꾸면 확대는 처음(1배)으로
+    currentZoom = MIN_ZOOM;
 
     // 카메라마다 회전 각도·크기가 다르니 미리보기를 처음부터 다시 맞춤
     isCameraLayoutReady = false;
@@ -141,6 +153,10 @@ public class CameraScene : MonoBehaviour
     // ③ 화면 기준 → 영상 기준으로 바꾸기 (누워 있으면 화면의 가로 = 영상의 세로)
     float keepTextureX = isSideways ? keepScreenY : keepScreenX;
     float keepTextureY = isSideways ? keepScreenX : keepScreenY;
+
+    // ③-1 확대한 만큼 보이는 영역을 더 좁힘 (2배 확대 = 가로·세로 절반만 보임)
+    keepTextureX /= currentZoom;
+    keepTextureY /= currentZoom;
     visibleRect = new Rect((1f - keepTextureX) * 0.5f, (1f - keepTextureY) * 0.5f, keepTextureX, keepTextureY);
 
     // ④ 미리보기 칸을 시계 방향으로 돌리고, 돌린 뒤에도 화면을 꽉 채우도록 가로·세로 크기를 바꿈
@@ -191,6 +207,9 @@ public class CameraScene : MonoBehaviour
         (webCamTexture.videoRotationAngle != appliedRotationAngle || CameraFrame.rect.size != appliedFrameSize))
       ApplyCameraLayout();
 
+    if (CanZoom())
+      HandleZoomInput();
+
     if (!isMinigamePlaying)
       return;
 
@@ -203,6 +222,58 @@ public class CameraScene : MonoBehaviour
       direction *= -1;
     }
     Indicator.anchoredPosition = new Vector2(indicatorX, 0);
+  }
+
+  // 지금 확대할 수 있는지: 후면 카메라 + 미리보기가 움직이는 중(촬영 전) + 미니게임 아님
+  bool CanZoom()
+  {
+    return isCameraLayoutReady && !isUsingFrontCamera && webCamTexture.isPlaying && !isMinigamePlaying;
+  }
+
+  // 두 손가락을 벌리면 확대, 오므리면 축소
+  void HandleZoomInput()
+  {
+    if (Input.touchCount == 2)
+    {
+      Touch firstTouch = Input.GetTouch(0);
+      Touch secondTouch = Input.GetTouch(1);
+      float fingerDistance = Vector2.Distance(firstTouch.position, secondTouch.position);
+
+      // 손가락이 막 닿았을 때: 그때의 거리와 배율을 기억해 둠
+      if (firstTouch.phase == TouchPhase.Began || secondTouch.phase == TouchPhase.Began)
+      {
+        pinchStartDistance = fingerDistance;
+        pinchStartZoom = currentZoom;
+        return;
+      }
+
+      if (pinchStartDistance < MIN_PINCH_DISTANCE)
+        return;
+
+      // 손가락 사이가 처음보다 2배 벌어지면 처음 배율의 2배
+      SetZoom(pinchStartZoom * fingerDistance / pinchStartDistance);
+      return;
+    }
+
+    pinchStartDistance = 0f;   // 두 손가락이 아니면 기억한 값을 버림 (다음에 새로 시작)
+
+#if UNITY_EDITOR
+    // 에디터에는 두 손가락 터치가 없어서 마우스 휠로 테스트
+    float scrollAmount = Input.mouseScrollDelta.y;
+    if (scrollAmount != 0f)
+      SetZoom(currentZoom + scrollAmount * EDITOR_SCROLL_ZOOM_SPEED);
+#endif
+  }
+
+  // 배율을 정해진 범위 안으로 맞추고, 바뀌었으면 미리보기에 반영
+  void SetZoom(float newZoom)
+  {
+    newZoom = Mathf.Clamp(newZoom, MIN_ZOOM, MAX_ZOOM);
+    if (Mathf.Approximately(newZoom, currentZoom))
+      return;
+
+    currentZoom = newZoom;
+    ApplyCameraLayout();
   }
 
   public void OnClickBackButton()
