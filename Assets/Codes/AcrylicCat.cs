@@ -64,7 +64,7 @@ public class AcrylicCat : MonoBehaviour
     idLabel.fontStyle = IdBold ? FontStyles.Bold : FontStyles.Normal;
     idLabel.color = IdColor;
     idLabel.alignment = TextAlignmentOptions.Center;
-    idLabel.enableWordWrapping = false;     // 좁아서 세로로 쪼개져 보이던 것 방지
+    idLabel.textWrappingMode = TextWrappingModes.NoWrap;     // 줄바꿈 안 함 — 좁아서 세로로 쪼개져 보이던 것 방지
     idLabel.overflowMode = TextOverflowModes.Overflow;
     idLabel.text = IdPlaceholder;
 
