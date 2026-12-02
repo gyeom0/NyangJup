@@ -1,7 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using Unity.Sentis;
+
 
 public class CatDetector : MonoBehaviour
 {
@@ -11,13 +11,13 @@ public class CatDetector : MonoBehaviour
   // 테두리 팽창 두께 (160 마스크 기준 픽셀). 고정값.
   const int OutlineThickness = 2;
 
-  public ModelAsset ModelAsset;
-  Worker worker;
+  public Unity.InferenceEngine.ModelAsset ModelAsset;
+  Unity.InferenceEngine.Worker worker;
 
   void Start()
   {
-    var model = ModelLoader.Load(ModelAsset);
-    worker = new Worker(model, BackendType.CPU);
+    var model = Unity.InferenceEngine.ModelLoader.Load(ModelAsset);
+    worker = new Unity.InferenceEngine.Worker(model, Unity.InferenceEngine.BackendType.CPU);
   }
 
   void OnDestroy()
@@ -27,10 +27,10 @@ public class CatDetector : MonoBehaviour
 
   public bool DetectCat(Texture2D photo)
   {
-    using Tensor<float> input = TextureConverter.ToTensor(photo, 640, 640, 3);
+    using Unity.InferenceEngine.Tensor<float> input = Unity.InferenceEngine.TextureConverter.ToTensor(photo, 640, 640, 3);
     worker.Schedule(input);
 
-    using Tensor<float> output = (worker.PeekOutput("output0") as Tensor<float>).ReadbackAndClone();
+    using Unity.InferenceEngine.Tensor<float> output = (worker.PeekOutput("output0") as Unity.InferenceEngine.Tensor<float>).ReadbackAndClone();
 
     // YOLOv8 출력에서 고양이(클래스 15) 확인
     for (int i = 0; i < output.shape[2]; i++)
@@ -56,13 +56,13 @@ public class CatDetector : MonoBehaviour
 
   public Texture2D RemoveBackground(Texture2D photo)
   {
-    using Tensor<float> input = TextureConverter.ToTensor(photo, 640, 640, 3);
+    using Unity.InferenceEngine.Tensor<float> input = Unity.InferenceEngine.TextureConverter.ToTensor(photo, 640, 640, 3);
     worker.Schedule(input);
 
     // output0: (1, 116, 8400) — 감지 결과 + 마스크 계수
     // output1: (1, 32, 160, 160) — 32장의 프로토타입 마스크
-    using Tensor<float> output0 = (worker.PeekOutput("output0") as Tensor<float>).ReadbackAndClone();
-    using Tensor<float> output1 = (worker.PeekOutput("output1") as Tensor<float>).ReadbackAndClone();
+    using Unity.InferenceEngine.Tensor<float> output0 = (worker.PeekOutput("output0") as Unity.InferenceEngine.Tensor<float>).ReadbackAndClone();
+    using Unity.InferenceEngine.Tensor<float> output1 = (worker.PeekOutput("output1") as Unity.InferenceEngine.Tensor<float>).ReadbackAndClone();
 
     // 1. 고양이(클래스 15) 중 가장 점수 높은 감지 찾기
     int bestIdx = -1;

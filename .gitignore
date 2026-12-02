@@ -20,6 +20,7 @@ Packages/com.unity.package-manager-ui/
 *.csproj
 *.unityproj
 *.sln
+*.slnx
 *.suo
 *.tmp
 *.user
