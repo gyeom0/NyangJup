@@ -1,7 +1,9 @@
+using System.Collections.Generic;
 using UnityEngine;
 using Firebase;
 using Firebase.Auth;
 using Firebase.Extensions;
+using Firebase.Firestore;
 
 // Firebase 연결과 로그인을 맡는 관리자. 씬이 바뀌어도 사라지지 않고 하나만 존재함
 public class FirebaseManager : MonoBehaviour
@@ -10,7 +12,17 @@ public class FirebaseManager : MonoBehaviour
 
   const string LOG_PREFIX = "[Firebase]";
 
+  // 서버 사물함 이름표 (보안 규칙의 /users/{userId}와 같아야 함)
+  const string USERS_COLLECTION = "users";
+  public const string FIELD_NAME = "name";
+  public const string FIELD_BAIT = "bait";
+  public const string FIELD_FOOD = "food";
+  public const string FIELD_CHURU = "churu";
+  public const string FIELD_TOTAL_CATS = "totalCats";
+  const string FIELD_CREATED_AT = "createdAt";
+
   FirebaseAuth auth;
+  FirebaseFirestore firestore;
 
   // Firebase 준비와 로그인이 모두 끝났는지 (다른 코드는 이게 true일 때 서버를 써야 함)
   public bool IsReady { get; private set; }
@@ -42,6 +54,7 @@ public class FirebaseManager : MonoBehaviour
       }
 
       auth = FirebaseAuth.DefaultInstance;
+      firestore = FirebaseFirestore.DefaultInstance;
       SignInAsGuest();
     });
   }
@@ -66,10 +79,81 @@ public class FirebaseManager : MonoBehaviour
     });
   }
 
-  // ③ 로그인 끝
+  // ③ 로그인 끝 → 내 사물함 열어 보기
   void OnSignedIn()
   {
-    IsReady = true;
     Debug.Log($"{LOG_PREFIX} 로그인 완료! UID: {UserId}");
+    LoadOrCreateUserData();
+  }
+
+  // ④ 서버의 내 사물함(users/내UID)을 열어 봄. 없으면 새로 만듦
+  void LoadOrCreateUserData()
+  {
+    DocumentReference userDocument = firestore.Collection(USERS_COLLECTION).Document(UserId);
+
+    userDocument.GetSnapshotAsync().ContinueWithOnMainThread(task =>
+    {
+      if (task.IsCanceled || task.IsFaulted)
+      {
+        Debug.LogError($"{LOG_PREFIX} 사물함 열기 실패: {task.Exception}");
+        return;
+      }
+
+      DocumentSnapshot snapshot = task.Result;
+      if (snapshot.Exists)
+      {
+        Dictionary<string, object> userData = snapshot.ToDictionary();
+        Debug.Log($"{LOG_PREFIX} 사물함 불러옴");
+        GameManager.Instance?.ApplyServerData(userData);
+        IsReady = true;
+      }
+      else
+      {
+        CreateUserData(userDocument);
+      }
+    });
+  }
+
+  // ⑥ 바뀐 값을 서버 사물함에 저장. 사물함 준비 전에는 저장하지 않음 (서버 기록을 옛날 폰 값으로 덮어쓰지 않게)
+  public void SaveUserData(Dictionary<string, object> changedFields)
+  {
+    if (!IsReady)
+      return;
+
+    firestore.Collection(USERS_COLLECTION).Document(UserId).UpdateAsync(changedFields).ContinueWithOnMainThread(task =>
+    {
+      if (task.IsCanceled || task.IsFaulted)
+      {
+        Debug.LogError($"{LOG_PREFIX} 서버 저장 실패: {task.Exception}");
+        return;
+      }
+      Debug.Log($"{LOG_PREFIX} 서버 저장 완료");
+    });
+  }
+
+  // ⑤ 처음 온 사람: 폰에 있던 기록을 그대로 담아 새 사물함을 만듦 (기존 미끼·고양이 수 유지)
+  void CreateUserData(DocumentReference userDocument)
+  {
+    GameManager game = GameManager.Instance;
+    Dictionary<string, object> newUserData = new Dictionary<string, object>
+    {
+      { FIELD_NAME, game != null ? game.PlayerName : GameManager.DEFAULT_PLAYER_NAME },
+      { FIELD_BAIT, game != null ? game.BaitCount : GameManager.START_BAIT },
+      { FIELD_FOOD, GameManager.START_FOOD },
+      { FIELD_CHURU, GameManager.START_CHURU },
+      { FIELD_TOTAL_CATS, game != null ? game.TotalCats : 0 },
+      { FIELD_CREATED_AT, FieldValue.ServerTimestamp }, // 서버 시계로 가입 시각 기록
+    };
+
+    userDocument.SetAsync(newUserData).ContinueWithOnMainThread(task =>
+    {
+      if (task.IsCanceled || task.IsFaulted)
+      {
+        Debug.LogError($"{LOG_PREFIX} 사물함 만들기 실패: {task.Exception}");
+        return;
+      }
+      Debug.Log($"{LOG_PREFIX} 새 사물함 만들기 완료!");
+      IsReady = true;
+    });
   }
 }

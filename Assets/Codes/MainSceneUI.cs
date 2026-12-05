@@ -18,6 +18,14 @@ public class MainSceneUI : MonoBehaviour
   void Start()
   {
     UpdateBaitUI();
+    GameManager.Instance.OnCurrencyChanged += UpdateBaitUI; // 재화 방송 듣기 시작
+  }
+
+  void OnDestroy()
+  {
+    // 씬을 떠날 때 방송 듣기를 멈춤 (안 하면 사라진 화면을 그리려다 에러가 남)
+    if (GameManager.Instance != null)
+      GameManager.Instance.OnCurrencyChanged -= UpdateBaitUI;
   }
 
   void Update()
