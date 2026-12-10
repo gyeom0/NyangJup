@@ -39,6 +39,9 @@ public class FirebaseManager : MonoBehaviour
   // 지금 로그인한 사용자의 고유 번호. 로그인 전이면 null
   public string UserId => auth?.CurrentUser?.UserId;
 
+  // Apple·Google 같은 계정이 연결돼 있는지 (게스트만이면 false)
+  public bool IsLinkedAccount => auth?.CurrentUser != null && !auth.CurrentUser.IsAnonymous;
+
   void Awake()
   {
     // 이미 하나 있으면 새로 생긴 건 지움 (씬을 다시 열 때 중복 방지)

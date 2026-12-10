@@ -11,6 +11,10 @@ public class LoginSceneUI : MonoBehaviour
   public TextMeshProUGUI statusText;
 
   const string CONNECTING_MESSAGE = "서버에 연결하는 중...";
+
+  // 한 번이라도 시작 방법을 고른 적 있는지 폰에 기억해 두는 이름표 (1이면 다음부터 로그인 화면 건너뜀)
+  const string KEY_HAS_CHOSEN_START = "HasChosenStart";
+  const int CHOSEN = 1;
   const string APPLE_LOGGING_IN_MESSAGE = "Apple 로그인 중...";
   const string APPLE_FAILED_MESSAGE = "Apple 로그인을 하지 못했어요. 다시 시도해 주세요";
   const string APPLE_UNSUPPORTED_MESSAGE = "Apple 로그인은 아이폰에서만 할 수 있어요";
@@ -36,8 +40,28 @@ public class LoginSceneUI : MonoBehaviour
 
   void OnServerReady()
   {
+    // 이미 시작해 본 사람이거나 계정이 연결돼 있으면 로그인 화면 없이 바로 메인으로
+    if (HasChosenStartBefore() || FirebaseManager.Instance.IsLinkedAccount)
+    {
+      GoToMain();
+      return;
+    }
+
     SetButtonsInteractable(true);
     statusText.text = "";
+  }
+
+  bool HasChosenStartBefore()
+  {
+    return PlayerPrefs.GetInt(KEY_HAS_CHOSEN_START, 0) == CHOSEN;
+  }
+
+  // 시작 방법을 골랐다고 기억하고 메인으로 이동
+  void GoToMain()
+  {
+    PlayerPrefs.SetInt(KEY_HAS_CHOSEN_START, CHOSEN);
+    PlayerPrefs.Save();
+    GameManager.Instance.GoToMainScene();
   }
 
   void SetButtonsInteractable(bool interactable)
@@ -62,7 +86,7 @@ public class LoginSceneUI : MonoBehaviour
     {
       if (isSuccess)
       {
-        GameManager.Instance.GoToMainScene();
+        GoToMain();
         return;
       }
       SetButtonsInteractable(true);
@@ -78,6 +102,6 @@ public class LoginSceneUI : MonoBehaviour
 
   public void OnClickGuestStart()
   {
-    GameManager.Instance.GoToMainScene();
+    GoToMain();
   }
 }
