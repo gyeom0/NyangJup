@@ -27,6 +27,15 @@ public class FirebaseManager : MonoBehaviour
   // Firebase 준비와 로그인이 모두 끝났는지 (다른 코드는 이게 true일 때 서버를 써야 함)
   public bool IsReady { get; private set; }
 
+  // 준비가 끝나는 순간 울리는 방송 (로그인 화면이 버튼을 켜는 데 씀)
+  public event System.Action OnReady;
+
+  void MarkReady()
+  {
+    IsReady = true;
+    OnReady?.Invoke();
+  }
+
   // 지금 로그인한 사용자의 고유 번호. 로그인 전이면 null
   public string UserId => auth?.CurrentUser?.UserId;
 
@@ -105,7 +114,7 @@ public class FirebaseManager : MonoBehaviour
         Dictionary<string, object> userData = snapshot.ToDictionary();
         Debug.Log($"{LOG_PREFIX} 사물함 불러옴");
         GameManager.Instance?.ApplyServerData(userData);
-        IsReady = true;
+        MarkReady();
       }
       else
       {
@@ -153,7 +162,7 @@ public class FirebaseManager : MonoBehaviour
         return;
       }
       Debug.Log($"{LOG_PREFIX} 새 사물함 만들기 완료!");
-      IsReady = true;
+      MarkReady();
     });
   }
 }
