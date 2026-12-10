@@ -95,8 +95,51 @@ public class FirebaseManager : MonoBehaviour
     LoadOrCreateUserData();
   }
 
-  // ④ 서버의 내 사물함(users/내UID)을 열어 봄. 없으면 새로 만듦
-  void LoadOrCreateUserData()
+  // ⑦ Apple·Google 같은 계정 증명서로 로그인
+  //    게스트면 지금 계정에 연결(UID·사물함 그대로), 이미 그 계정으로 가입한 사람이면 그 계정으로 로그인
+  public void LinkOrSignInWithCredential(Credential credential, System.Action<bool> onComplete)
+  {
+    FirebaseUser currentUser = auth.CurrentUser;
+    if (currentUser == null)
+    {
+      SignInWithCredential(credential, onComplete);
+      return;
+    }
+
+    currentUser.LinkWithCredentialAsync(credential).ContinueWithOnMainThread(task =>
+    {
+      if (task.IsCanceled || task.IsFaulted)
+      {
+        // 앱을 다시 깔았을 때처럼 그 계정이 이미 다른 UID에 연결돼 있으면 연결이 실패함 → 그 계정으로 로그인
+        Debug.LogWarning($"{LOG_PREFIX} 계정 연결 실패, 기존 계정으로 로그인 시도: {task.Exception?.GetBaseException().Message}");
+        SignInWithCredential(credential, onComplete);
+        return;
+      }
+      Debug.Log($"{LOG_PREFIX} 게스트 계정에 연결 완료! UID 그대로: {UserId}");
+      onComplete?.Invoke(true);
+    });
+  }
+
+  void SignInWithCredential(Credential credential, System.Action<bool> onComplete)
+  {
+    auth.SignInWithCredentialAsync(credential).ContinueWithOnMainThread(task =>
+    {
+      if (task.IsCanceled || task.IsFaulted)
+      {
+        Debug.LogError($"{LOG_PREFIX} 계정 로그인 실패: {task.Exception}");
+        onComplete?.Invoke(false);
+        return;
+      }
+      Debug.Log($"{LOG_PREFIX} 기존 계정으로 로그인! UID: {UserId}");
+
+      // UID가 바뀌었으니 그 사람의 사물함을 다시 불러옴
+      IsReady = false;
+      LoadOrCreateUserData(onComplete);
+    });
+  }
+
+  // ④ 서버의 내 사물함(users/내UID)을 열어 봄. 없으면 새로 만듦. 다 끝나면 onLoaded(성공 여부)를 부름
+  void LoadOrCreateUserData(System.Action<bool> onLoaded = null)
   {
     DocumentReference userDocument = firestore.Collection(USERS_COLLECTION).Document(UserId);
 
@@ -105,6 +148,7 @@ public class FirebaseManager : MonoBehaviour
       if (task.IsCanceled || task.IsFaulted)
       {
         Debug.LogError($"{LOG_PREFIX} 사물함 열기 실패: {task.Exception}");
+        onLoaded?.Invoke(false);
         return;
       }
 
@@ -115,10 +159,11 @@ public class FirebaseManager : MonoBehaviour
         Debug.Log($"{LOG_PREFIX} 사물함 불러옴");
         GameManager.Instance?.ApplyServerData(userData);
         MarkReady();
+        onLoaded?.Invoke(true);
       }
       else
       {
-        CreateUserData(userDocument);
+        CreateUserData(userDocument, onLoaded);
       }
     });
   }
@@ -141,7 +186,7 @@ public class FirebaseManager : MonoBehaviour
   }
 
   // ⑤ 처음 온 사람: 폰에 있던 기록을 그대로 담아 새 사물함을 만듦 (기존 미끼·고양이 수 유지)
-  void CreateUserData(DocumentReference userDocument)
+  void CreateUserData(DocumentReference userDocument, System.Action<bool> onCreated)
   {
     GameManager game = GameManager.Instance;
     Dictionary<string, object> newUserData = new Dictionary<string, object>
@@ -159,10 +204,12 @@ public class FirebaseManager : MonoBehaviour
       if (task.IsCanceled || task.IsFaulted)
       {
         Debug.LogError($"{LOG_PREFIX} 사물함 만들기 실패: {task.Exception}");
+        onCreated?.Invoke(false);
         return;
       }
       Debug.Log($"{LOG_PREFIX} 새 사물함 만들기 완료!");
       MarkReady();
+      onCreated?.Invoke(true);
     });
   }
 }

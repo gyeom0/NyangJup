@@ -11,7 +11,9 @@ public class LoginSceneUI : MonoBehaviour
   public TextMeshProUGUI statusText;
 
   const string CONNECTING_MESSAGE = "서버에 연결하는 중...";
-  const string APPLE_NOT_READY_MESSAGE = "Apple 로그인은 곧 연결할게요";   // [임시] 플러그인 넣으면 지움
+  const string APPLE_LOGGING_IN_MESSAGE = "Apple 로그인 중...";
+  const string APPLE_FAILED_MESSAGE = "Apple 로그인을 하지 못했어요. 다시 시도해 주세요";
+  const string APPLE_UNSUPPORTED_MESSAGE = "Apple 로그인은 아이폰에서만 할 수 있어요";
   const string GOOGLE_NOT_READY_MESSAGE = "Google 로그인은 곧 연결할게요"; // [임시] 플러그인 넣으면 지움
 
   void Start()
@@ -47,8 +49,25 @@ public class LoginSceneUI : MonoBehaviour
 
   public void OnClickAppleLogin()
   {
-    // TODO: Apple 로그인 플러그인 연결 후 게스트 계정에 Apple 계정 연결
-    statusText.text = APPLE_NOT_READY_MESSAGE;
+    if (AppleLoginManager.Instance == null || !AppleLoginManager.Instance.IsSupported)
+    {
+      statusText.text = APPLE_UNSUPPORTED_MESSAGE;
+      return;
+    }
+
+    SetButtonsInteractable(false);
+    statusText.text = APPLE_LOGGING_IN_MESSAGE;
+
+    AppleLoginManager.Instance.Login(isSuccess =>
+    {
+      if (isSuccess)
+      {
+        GameManager.Instance.GoToMainScene();
+        return;
+      }
+      SetButtonsInteractable(true);
+      statusText.text = APPLE_FAILED_MESSAGE;
+    });
   }
 
   public void OnClickGoogleLogin()

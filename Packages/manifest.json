@@ -1,5 +1,6 @@
 {
   "dependencies": {
+    "com.lupidan.apple-signin-unity": "https://github.com/lupidan/apple-signin-unity.git?path=Source#v1.5.0",
     "com.unity.collab-proxy": "2.14.0",
     "com.unity.device-simulator.devices": "1.0.1",
     "com.unity.feature.2d": "2.0.2",
