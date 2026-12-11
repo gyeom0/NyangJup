@@ -41,6 +41,9 @@ google-services.json
 google-services.json.meta
 google-services-desktop.json
 google-services-desktop.json.meta
+# Google 로그인 플러그인 설정 (클라이언트 ID 들어 있음 — Window > Google Sign-In Native > Settings에서 다시 입력)
+Assets/GoogleSignInNative/Resources/GoogleSignInNativeSettings.asset
+Assets/GoogleSignInNative/Resources/GoogleSignInNativeSettings.asset.meta
 
 # Build files
 *.apk

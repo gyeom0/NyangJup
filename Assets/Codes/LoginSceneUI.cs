@@ -13,12 +13,15 @@ public class LoginSceneUI : MonoBehaviour
   const string CONNECTING_MESSAGE = "서버에 연결하는 중...";
 
   // 한 번이라도 시작 방법을 고른 적 있는지 폰에 기억해 두는 이름표 (1이면 다음부터 로그인 화면 건너뜀)
-  const string KEY_HAS_CHOSEN_START = "HasChosenStart";
+  // 로그아웃할 때 FirebaseManager가 이 이름표를 지워서 다음에 로그인 화면이 다시 나오게 함
+  public const string KEY_HAS_CHOSEN_START = "HasChosenStart";
   const int CHOSEN = 1;
   const string APPLE_LOGGING_IN_MESSAGE = "Apple 로그인 중...";
   const string APPLE_FAILED_MESSAGE = "Apple 로그인을 하지 못했어요. 다시 시도해 주세요";
   const string APPLE_UNSUPPORTED_MESSAGE = "Apple 로그인은 아이폰에서만 할 수 있어요";
-  const string GOOGLE_NOT_READY_MESSAGE = "Google 로그인은 곧 연결할게요"; // [임시] 플러그인 넣으면 지움
+  const string GOOGLE_LOGGING_IN_MESSAGE = "Google 로그인 중...";
+  const string GOOGLE_FAILED_MESSAGE = "Google 로그인을 하지 못했어요. 다시 시도해 주세요";
+  const string GOOGLE_UNSUPPORTED_MESSAGE = "Google 로그인은 아이폰에서만 할 수 있어요";
 
   void Start()
   {
@@ -96,8 +99,25 @@ public class LoginSceneUI : MonoBehaviour
 
   public void OnClickGoogleLogin()
   {
-    // TODO: Google 로그인 플러그인 연결 후 게스트 계정에 Google 계정 연결
-    statusText.text = GOOGLE_NOT_READY_MESSAGE;
+    if (GoogleLoginManager.Instance == null || !GoogleLoginManager.Instance.IsSupported)
+    {
+      statusText.text = GOOGLE_UNSUPPORTED_MESSAGE;
+      return;
+    }
+
+    SetButtonsInteractable(false);
+    statusText.text = GOOGLE_LOGGING_IN_MESSAGE;
+
+    GoogleLoginManager.Instance.Login(isSuccess =>
+    {
+      if (isSuccess)
+      {
+        GoToMain();
+        return;
+      }
+      SetButtonsInteractable(true);
+      statusText.text = GOOGLE_FAILED_MESSAGE;
+    });
   }
 
   public void OnClickGuestStart()

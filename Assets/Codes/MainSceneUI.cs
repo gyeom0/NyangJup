@@ -15,6 +15,11 @@ public class MainSceneUI : MonoBehaviour
   int cheatTapCount = 0;
   float lastCheatTapTime = 0f;
 
+  // [임시] 테스트용 로그아웃 — 화면을 빠르게 5번 누르면 로그아웃. 설정 화면 만들면 그쪽 버튼으로 옮기고 지울 것
+  const bool ENABLE_SIGN_OUT_TAP = true;
+  int signOutTapCount = 0;
+  float lastSignOutTapTime = 0f;
+
   void Start()
   {
     UpdateBaitUI();
@@ -32,6 +37,9 @@ public class MainSceneUI : MonoBehaviour
   {
     if (ENABLE_BAIT_CHEAT)
       CheckBaitCheatTap();
+
+    if (ENABLE_SIGN_OUT_TAP)
+      CheckSignOutTap();
 
     if (Input.GetKeyDown(KeyCode.Space))
     {
@@ -81,6 +89,32 @@ public class MainSceneUI : MonoBehaviour
       GameManager.Instance.AddBait(CHEAT_BAIT_AMOUNT);
       UpdateBaitUI();
       cheatTapCount = 0;
+    }
+  }
+
+  // [임시] 화면(미끼 글자 말고 아무 곳)을 빠르게 연속으로 누르면 로그아웃
+  void CheckSignOutTap()
+  {
+    if (!Input.GetMouseButtonDown(0))
+      return;
+
+    // 미끼 글자 위의 탭은 미끼 치트용이라 세지 않음 (치트 쓰다가 로그아웃되지 않게)
+    bool isOnBaitText = RectTransformUtility.RectangleContainsScreenPoint(
+      baitCountText.rectTransform, Input.mousePosition, null);
+    if (isOnBaitText)
+      return;
+
+    // 미끼 치트와 같은 규칙: 이 횟수만큼, 탭 사이가 이 시간 안이어야 함
+    if (Time.time - lastSignOutTapTime > CHEAT_TAP_MAX_GAP)
+      signOutTapCount = 0;
+
+    signOutTapCount++;
+    lastSignOutTapTime = Time.time;
+
+    if (signOutTapCount >= CHEAT_TAP_COUNT)
+    {
+      signOutTapCount = 0;
+      FirebaseManager.Instance?.SignOut();
     }
   }
 

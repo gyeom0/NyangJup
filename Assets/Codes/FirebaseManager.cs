@@ -123,6 +123,23 @@ public class FirebaseManager : MonoBehaviour
     });
   }
 
+  // ⑧ 로그아웃 → 폰 기록 초기화 → 새 게스트로 로그인 → 로그인 화면으로
+  //    (앱을 지워도 로그인 정보는 아이폰 키체인에 남기 때문에, 계정을 바꾸려면 이게 필요함)
+  public void SignOut()
+  {
+    auth.SignOut();
+    IsReady = false; // 새 사물함 준비 전까지 서버 저장 막기 (이전 계정 값이 새 계정에 들어가지 않게)
+    Debug.Log($"{LOG_PREFIX} 로그아웃 완료");
+
+    // 이전 계정의 미끼·고양이 수를 지워서 새 게스트 사물함이 기본값으로 시작하게 함
+    GameManager.Instance?.ResetData();
+    PlayerPrefs.DeleteKey(LoginSceneUI.KEY_HAS_CHOSEN_START);
+    PlayerPrefs.Save();
+
+    SignInAsGuest();
+    GameManager.Instance?.GoToLoginScene();
+  }
+
   void SignInWithCredential(Credential credential, System.Action<bool> onComplete)
   {
     auth.SignInWithCredentialAsync(credential).ContinueWithOnMainThread(task =>

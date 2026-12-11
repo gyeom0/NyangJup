@@ -173,6 +173,14 @@ public class GameManager : MonoBehaviour
     Debug.Log($"[GameManager] 고양이 획득! 도감 고양이 수: {TotalCats}");
   }
 
+  const string LOGIN_SCENE_NAME = "LoginScene";
+
+  // 로그아웃 뒤 로그인 화면으로 돌아갈 때 씀
+  public void GoToLoginScene()
+  {
+    SceneManager.LoadScene(LOGIN_SCENE_NAME);
+  }
+
   public void GoToMainScene()
   {
     CurrentGameState = GameState.Main;
